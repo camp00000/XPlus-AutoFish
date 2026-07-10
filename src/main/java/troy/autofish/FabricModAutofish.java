@@ -24,6 +24,7 @@ public class FabricModAutofish implements ClientModInitializer {
     private GuiChecker guiChecker;
     private AutofishScheduler scheduler;
     private KeyMapping autofishGuiKey;
+    private KeyMapping saveSpotKey;
     private ConfigManager configManager;
 
     @Override
@@ -47,6 +48,15 @@ public class FabricModAutofish implements ClientModInitializer {
                 )
         );
 
+        saveSpotKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping(
+                        "key.autofish.save_spot",
+                        InputConstants.Type.KEYSYM,
+                        GLFW.GLFW_KEY_G,
+                        CATEGORY
+                )
+        );
+
         //Register Tick Callback
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         //Create Scheduler instance
@@ -61,6 +71,9 @@ public class FabricModAutofish implements ClientModInitializer {
         if (this.autofish != null){
             if (autofishGuiKey.consumeClick()) {
                 client.setScreen(AutofishScreenBuilder.buildScreen(this, client.screen));
+            }
+            if (saveSpotKey.consumeClick()) {
+                autofish.saveCurrentSpot();
             }
             guiChecker.toggleAutoFish(client);
             autofish.tick(client);

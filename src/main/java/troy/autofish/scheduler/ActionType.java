@@ -6,5 +6,6 @@ public enum ActionType {
     REPEATING_ACTION,
     REEL_IN,
     TURN_VIEW,
-    RESET_VIEW
+    RESET_VIEW,
+    ANTI_AFK
 }

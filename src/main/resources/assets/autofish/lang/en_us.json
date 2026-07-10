@@ -43,5 +43,21 @@
   "info.autofish.open_water_detection.fail": "§c[Autofish] The area you're fishing in is not open water!§0",
   "info.autofish.open_water_detection.success": "§2[Autofish] You're fishing in open water!§0",
   "options.autofish.guichecker.title": "Disable Autofish in container GUI",
-  "options.autofish.guichecker.title.tooltip": "Disable this mod when an container screen is set.\nDetects chest, inventory, amongst other container GUI screens."
+  "options.autofish.guichecker.title.tooltip": "Disable this mod when an container screen is set.\nDetects chest, inventory, amongst other container GUI screens.",
+  "options.autofish.anti_afk.title": "Anti-AFK Options",
+  "options.autofish.anti_afk_enabled.title": "Enable Anti-AFK Command",
+  "options.autofish.anti_afk_enabled.title.tooltip": "Periodically send a chat command while you are holding a fishing rod.\nOnly fires on multiplayer servers.\nThe command is sent via the same packet as typing it in chat — the server cannot tell the difference.",
+  "options.autofish.anti_afk_command.title": "Anti-AFK Command",
+  "options.autofish.anti_afk_command.title.tooltip": "Command to send, without the leading /.\nExample: ping",
+  "options.autofish.anti_afk_interval.title": "Anti-AFK Interval (seconds)",
+  "options.autofish.anti_afk_interval.title.tooltip": "Base interval between commands, in seconds.\nThe actual interval is randomised by the percentage below.",
+  "options.autofish.anti_afk_interval.value": "%d s",
+  "options.autofish.anti_afk_random.title": "Anti-AFK Interval Randomness (%)",
+  "options.autofish.anti_afk_random.title.tooltip": "Randomise the anti-AFK interval by up to this percentage.\nExample: 300s base at 20% → fires between 240s and 360s.",
+  "options.autofish.anti_afk_random.value": "%d%%",
+  "options.autofish.mcmmo.title": "mcmmo Spot Rotation",
+  "options.autofish.mcmmo_spot_enabled.title": "Enable mcmmo Spot Rotation",
+  "options.autofish.mcmmo_spot_enabled.title.tooltip": "When an mcmmo overfishing message is received, smoothly rotate to the next saved fishing spot and recast.\nSave spots with the §eSave Fishing Spot§r key (default: G).\nAt least 2 spots must be saved for rotation to work.\nSpots are session-only and reset when you leave the world.",
+  "key.autofish.save_spot": "Save Fishing Spot",
+  "info.autofish.spot_saved": "§2[Autofish] Spot %s saved§r (%s saved total)"
 }

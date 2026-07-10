@@ -55,6 +55,11 @@ public class ConfigManager {
         SPEC_VALUES.randomPercent.set(source.getRandomPercent());
         SPEC_VALUES.reelInDelay.set(source.getReelInDelay());
         SPEC_VALUES.clearLagRegex.set(source.getClearLagRegex());
+        SPEC_VALUES.antiAfkEnabled.set(source.isAntiAfkEnabled());
+        SPEC_VALUES.antiAfkCommand.set(source.getAntiAfkCommand());
+        SPEC_VALUES.antiAfkInterval.set(source.getAntiAfkInterval());
+        SPEC_VALUES.antiAfkRandomPercent.set(source.getAntiAfkRandomPercent());
+        SPEC_VALUES.mcmmoSpotEnabled.set(source.isMcmmoSpotEnabled());
     }
 
     private void syncFromSpec() {
@@ -74,6 +79,11 @@ public class ConfigManager {
         config.setRandomPercent(SPEC_VALUES.randomPercent.get());
         config.setReelInDelay(SPEC_VALUES.reelInDelay.get());
         config.setClearLagRegex(SPEC_VALUES.clearLagRegex.get());
+        config.setAntiAfkEnabled(SPEC_VALUES.antiAfkEnabled.get());
+        config.setAntiAfkCommand(SPEC_VALUES.antiAfkCommand.get());
+        config.setAntiAfkInterval(SPEC_VALUES.antiAfkInterval.get());
+        config.setAntiAfkRandomPercent(SPEC_VALUES.antiAfkRandomPercent.get());
+        config.setMcmmoSpotEnabled(SPEC_VALUES.mcmmoSpotEnabled.get());
         config.enforceConstraints();
     }
 
@@ -98,6 +108,11 @@ public class ConfigManager {
         final ModConfigSpec.LongValue randomPercent;
         final ModConfigSpec.LongValue reelInDelay;
         final ModConfigSpec.ConfigValue<String> clearLagRegex;
+        final ModConfigSpec.BooleanValue antiAfkEnabled;
+        final ModConfigSpec.ConfigValue<String> antiAfkCommand;
+        final ModConfigSpec.LongValue antiAfkInterval;
+        final ModConfigSpec.IntValue antiAfkRandomPercent;
+        final ModConfigSpec.BooleanValue mcmmoSpotEnabled;
 
         ConfigSpec(ModConfigSpec.Builder builder) {
             builder.translation("options.autofish.basic.title").push("basic");
@@ -154,6 +169,29 @@ public class ConfigManager {
             this.clearLagRegex = builder.comment("Regular expression used to trigger a recast from chat messages.")
                     .translation("options.autofish.clear_regex.title")
                     .define("clearLagRegex", "\\[ClearLag\\] Removed [0-9]+ Entities!");
+
+            builder.pop();
+            builder.translation("options.autofish.anti_afk.title").push("anti_afk");
+
+            this.antiAfkEnabled = builder.comment("Send a chat command at a randomised interval while holding a fishing rod.")
+                    .translation("options.autofish.anti_afk_enabled.title")
+                    .define("antiAfkEnabled", false);
+            this.antiAfkCommand = builder.comment("Command to send (without the leading slash).")
+                    .translation("options.autofish.anti_afk_command.title")
+                    .define("antiAfkCommand", "time");
+            this.antiAfkInterval = builder.comment("Base interval between commands, in seconds (60-3600).")
+                    .translation("options.autofish.anti_afk_interval.title")
+                    .defineInRange("antiAfkInterval", 300L, 60L, 3600L);
+            this.antiAfkRandomPercent = builder.comment("Randomise the interval by up to this percentage (0-50%).")
+                    .translation("options.autofish.anti_afk_random.title")
+                    .defineInRange("antiAfkRandomPercent", 20, 0, 50);
+
+            builder.pop();
+            builder.translation("options.autofish.mcmmo.title").push("mcmmo");
+
+            this.mcmmoSpotEnabled = builder.comment("Rotate to the next saved fishing spot when an mcmmo overfishing message is received.\nSave spots in-game with the Save Fishing Spot key (default: G).\nAt least 2 spots must be saved.")
+                    .translation("options.autofish.mcmmo_spot_enabled.title")
+                    .define("mcmmoSpotEnabled", false);
 
             builder.pop();
         }

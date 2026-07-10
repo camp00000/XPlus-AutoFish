@@ -30,6 +30,9 @@ import troy.autofish.scheduler.ActionType;
 
 public class Autofish {
 
+    private static final Pattern MCMMO_OVERFISH_PATTERN = Pattern.compile(
+            "not be many fish left|overfishing", Pattern.CASE_INSENSITIVE);
+
     private Minecraft client;
     private FabricModAutofish modAutofish;
     private FishMonitorMP fishMonitorMP;
@@ -39,6 +42,19 @@ public class Autofish {
     private long hookRemovedAt = 0L;
 
     public long timeMillis = 0L;
+
+    // Anti-AFK state (session-level)
+    private long lastAntiAfkTime = 0L;
+    private long nextAntiAfkDelay = 0L; // 0 = not yet initialised
+
+    // mcmmo spot rotation state (session-level, not persisted)
+    private final float[] spotYaws = new float[3];
+    private final float[] spotPitches = new float[3];
+    private int savedSpotCount = 0;
+    private int nextSaveSlot = 0;
+    private int currentSpotIndex = 0;
+    private long lastSpotRotateTime = 0L;
+    private static final long SPOT_ROTATE_COOLDOWN_MS = 5000L;
 
     public Autofish(FabricModAutofish modAutofish) {
         this.modAutofish = modAutofish;
@@ -66,6 +82,8 @@ public class Autofish {
         if (client.level != null && client.player != null && modAutofish.getConfig().isAutofishEnabled()) {
 
             timeMillis = Util.getMillis(); //update current working time for this tick
+
+            tickAntiAfk();
 
             if (isHoldingFishingRod()) {
                 if (client.player.fishing != null) {
@@ -121,19 +139,25 @@ public class Autofish {
     public void handleChat(ClientboundSystemChatPacket packet) {
         if (modAutofish.getConfig().isAutofishEnabled()) {
             if (!client.isLocalServer()) {
+                String message = StringUtil.stripColor(packet.content().getString());
+
                 if (isHoldingFishingRod()) {
                     //check that either the hook exists, or it was just removed
                     //this prevents false casts if we are holding a rod but not fishing
                     if (hookExists || (timeMillis - hookRemovedAt < 2000)) {
                         //make sure there is actually something there in the regex field
-                        if (org.apache.commons.lang3.StringUtils.deleteWhitespace(modAutofish.getConfig().getClearLagRegex()).isEmpty())
-                            return;
-                        //check if it matches
-                        Matcher matcher = Pattern.compile(modAutofish.getConfig().getClearLagRegex(), Pattern.CASE_INSENSITIVE).matcher(StringUtil.stripColor(packet.content().getString()));
-                        if (matcher.find()) {
-                            queueRecast();
+                        if (!org.apache.commons.lang3.StringUtils.deleteWhitespace(modAutofish.getConfig().getClearLagRegex()).isEmpty()) {
+                            Matcher matcher = Pattern.compile(modAutofish.getConfig().getClearLagRegex(), Pattern.CASE_INSENSITIVE).matcher(message);
+                            if (matcher.find()) {
+                                queueRecast();
+                            }
                         }
                     }
+                }
+
+                // mcmmo overfishing detection — fires independently of ClearLag
+                if (MCMMO_OVERFISH_PATTERN.matcher(message).find()) {
+                    handleOverfishMessage();
                 }
             }
         }
@@ -343,6 +367,87 @@ public class Autofish {
         if(!modAutofish.getConfig().isNoBreak()) return false;
         ItemStack item = getHeldItem();
         return item != null && item.getDamageValue() == item.getMaxDamage() - 1;
+    }
+
+    // ── Anti-AFK ─────────────────────────────────────────────────────────────
+
+    private void tickAntiAfk() {
+        if (!modAutofish.getConfig().isAntiAfkEnabled()) return;
+        if (!isHoldingFishingRod()) return;
+        if (client.isLocalServer()) return;
+
+        if (nextAntiAfkDelay == 0) {
+            // First tick with feature enabled — start the clock without firing immediately
+            lastAntiAfkTime = timeMillis;
+            nextAntiAfkDelay = computeAntiAfkDelay();
+            return;
+        }
+
+        if (timeMillis - lastAntiAfkTime >= nextAntiAfkDelay) {
+            sendAntiAfkCommand();
+            lastAntiAfkTime = timeMillis;
+            nextAntiAfkDelay = computeAntiAfkDelay();
+        }
+    }
+
+    private void sendAntiAfkCommand() {
+        if (client.player == null || client.getConnection() == null) return;
+        String cmd = modAutofish.getConfig().getAntiAfkCommand().trim();
+        if (cmd.isEmpty()) return;
+        if (cmd.startsWith("/")) cmd = cmd.substring(1);
+        client.getConnection().sendCommand(cmd);
+    }
+
+    private long computeAntiAfkDelay() {
+        long baseMs = modAutofish.getConfig().getAntiAfkInterval() * 1000L;
+        double ratio = modAutofish.getConfig().getAntiAfkRandomPercent() * 0.01;
+        double offset = (Math.random() * 2 - 1) * ratio;
+        return Math.max(60000L, (long)(baseMs * (1 + offset)));
+    }
+
+    // ── mcmmo spot rotation ───────────────────────────────────────────────────
+
+    private void handleOverfishMessage() {
+        if (!modAutofish.getConfig().isMcmmoSpotEnabled()) return;
+        if (savedSpotCount < 2) return;
+        if (client.player == null) return;
+        if (timeMillis - lastSpotRotateTime < SPOT_ROTATE_COOLDOWN_MS) return;
+        lastSpotRotateTime = timeMillis;
+
+        currentSpotIndex = (currentSpotIndex + 1) % savedSpotCount;
+        float targetYaw = spotYaws[currentSpotIndex];
+        float targetPitch = spotPitches[currentSpotIndex];
+
+        // Cancel any pending recast — we will issue a new one after rotating
+        modAutofish.getScheduler().cancelRecast();
+
+        // Derive rotation duration from angular distance: 25 deg/s, minimum 500 ms
+        float deltaYaw = Math.abs(shortestYawDelta(client.player.getYRot(), targetYaw));
+        long rotDuration = Math.max(500L, (long)(deltaYaw / 25.0f * 1000));
+
+        modAutofish.getScheduler().startSmoothRotation(targetYaw, targetPitch, rotDuration, () -> {
+            if (!isHoldingFishingRod() || shouldPreventBreak() || hookExists) return;
+            useRod();
+        });
+    }
+
+    /** Called from the keybind handler in FabricModAutofish. */
+    public void saveCurrentSpot() {
+        if (client.player == null) return;
+        spotYaws[nextSaveSlot] = client.player.getYRot();
+        spotPitches[nextSaveSlot] = client.player.getXRot();
+        int displayIndex = nextSaveSlot + 1;
+        nextSaveSlot = (nextSaveSlot + 1) % 3;
+        if (savedSpotCount < 3) savedSpotCount++;
+
+        client.player.sendOverlayMessage(
+                Component.translatable("info.autofish.spot_saved", displayIndex, savedSpotCount));
+    }
+
+    /** Shortest signed delta between two yaw angles, result in [-180, 180]. */
+    private static float shortestYawDelta(float from, float to) {
+        float raw = to - from;
+        return ((raw % 360) + 540) % 360 - 180;
     }
 
     private enum OpenWaterState {

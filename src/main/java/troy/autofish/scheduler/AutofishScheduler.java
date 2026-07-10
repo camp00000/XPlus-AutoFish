@@ -1,6 +1,7 @@
 package troy.autofish.scheduler;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.util.Util;
 import troy.autofish.FabricModAutofish;
 
 import java.util.ArrayList;
@@ -23,6 +24,16 @@ public class AutofishScheduler {
     private boolean isTurning = false;
     private boolean turnLeft = true;
 
+    // Smooth spot rotation state
+    private boolean isSmoothRotating = false;
+    private float smoothRotStartYaw = 0.0f;
+    private float smoothRotStartPitch = 0.0f;
+    private float smoothRotYawDelta = 0.0f;
+    private float smoothRotPitchDelta = 0.0f;
+    private long smoothRotStartTime = 0L;
+    private long smoothRotDuration = 1L;
+    private Runnable smoothRotCallback = null;
+
     public AutofishScheduler(FabricModAutofish modAutofish) {
         this.modAutofish = modAutofish;
     }
@@ -41,6 +52,7 @@ public class AutofishScheduler {
         if (!modAutofish.getConfig().isAutofishEnabled()){
             queuedActions.clear();
             stopViewTurn();
+            isSmoothRotating = false;
         }
         //Clear out the action queue whenever world or player goes null
         //Also returns method to prevent NullPointers on any scheduled actions
@@ -53,6 +65,22 @@ public class AutofishScheduler {
         queuedActions.removeIf(Action::tick);
         //Tick all repeating actions
         repeatingActions.forEach(Action::tick);
+
+        //Tick smooth spot rotation
+        if (isSmoothRotating && client.player != null) {
+            float t = Math.min(1.0f, (float)(Util.getMillis() - smoothRotStartTime) / smoothRotDuration);
+            float easedT = t < 0.5f ? 2 * t * t : (float)(1.0 - Math.pow(-2 * t + 2, 2) / 2.0);
+            client.player.setYRot(smoothRotStartYaw + smoothRotYawDelta * easedT);
+            client.player.setXRot(smoothRotStartPitch + smoothRotPitchDelta * easedT);
+            if (t >= 1.0f) {
+                isSmoothRotating = false;
+                if (smoothRotCallback != null) {
+                    Runnable cb = smoothRotCallback;
+                    smoothRotCallback = null;
+                    cb.run();
+                }
+            }
+        }
 
     }
 
@@ -130,4 +158,30 @@ public class AutofishScheduler {
         //True if any scheduled actions are of the RECAST type
         return queuedActions.stream().anyMatch(action -> action.getActionType() == ActionType.RECAST);
     }
+
+    public void cancelRecast() {
+        queuedActions.removeIf(action -> action.getActionType() == ActionType.RECAST);
+    }
+
+    /**
+     * Smoothly rotates the player's camera to the target yaw/pitch over durationMs milliseconds
+     * using an ease-in-out curve. Fires onComplete when done (on the client thread).
+     * Any rotation already in progress is replaced.
+     */
+    public void startSmoothRotation(float targetYaw, float targetPitch, long durationMs, Runnable onComplete) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null) return;
+        smoothRotStartYaw = client.player.getYRot();
+        smoothRotStartPitch = client.player.getXRot();
+        // Shortest-path yaw delta (handles 359° → 1° correctly)
+        float raw = targetYaw - smoothRotStartYaw;
+        smoothRotYawDelta = ((raw % 360) + 540) % 360 - 180;
+        smoothRotPitchDelta = targetPitch - smoothRotStartPitch;
+        smoothRotDuration = Math.max(1L, durationMs);
+        smoothRotStartTime = Util.getMillis();
+        smoothRotCallback = onComplete;
+        isSmoothRotating = true;
+    }
+
+    public boolean isSmoothRotating() { return isSmoothRotating; }
 }

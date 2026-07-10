@@ -21,6 +21,15 @@ public class Config {
     @Expose long reelInDelay = 1;
     @Expose String clearLagRegex = "\\[ClearLag\\] Removed [0-9]+ Entities!";
 
+    // Anti-AFK: send a command at a randomised interval while holding a rod
+    @Expose boolean antiAfkEnabled = false;
+    @Expose String antiAfkCommand = "time";
+    @Expose long antiAfkInterval = 300; // seconds
+    @Expose int antiAfkRandomPercent = 20; // ±% of interval
+
+    // mcmmo spot rotation: switch to the next saved spot when overfishing is detected
+    @Expose boolean mcmmoSpotEnabled = false;
+
     public boolean isAutofishEnabled() {
         return isAutofishEnabled;
     }
@@ -118,6 +127,21 @@ public class Config {
         this.clearLagRegex = clearLagRegex;
     }
 
+    public boolean isAntiAfkEnabled() { return antiAfkEnabled; }
+    public void setAntiAfkEnabled(boolean antiAfkEnabled) { this.antiAfkEnabled = antiAfkEnabled; }
+
+    public String getAntiAfkCommand() { return antiAfkCommand; }
+    public void setAntiAfkCommand(String antiAfkCommand) { this.antiAfkCommand = antiAfkCommand; }
+
+    public long getAntiAfkInterval() { return antiAfkInterval; }
+    public void setAntiAfkInterval(long antiAfkInterval) { this.antiAfkInterval = antiAfkInterval; }
+
+    public int getAntiAfkRandomPercent() { return antiAfkRandomPercent; }
+    public void setAntiAfkRandomPercent(int antiAfkRandomPercent) { this.antiAfkRandomPercent = antiAfkRandomPercent; }
+
+    public boolean isMcmmoSpotEnabled() { return mcmmoSpotEnabled; }
+    public void setMcmmoSpotEnabled(boolean mcmmoSpotEnabled) { this.mcmmoSpotEnabled = mcmmoSpotEnabled; }
+
     public void setOpenWaterDetectEnabled(boolean openWaterDetectEnabled) {
         isOpenWaterDetectEnabled = openWaterDetectEnabled;
     }
@@ -157,6 +181,14 @@ public class Config {
         }
         if (clearLagRegex == null) {
             clearLagRegex = "";
+            changed = true;
+        }
+        if (antiAfkInterval < 60) {
+            antiAfkInterval = 60;
+            changed = true;
+        }
+        if (antiAfkCommand == null) {
+            antiAfkCommand = "";
             changed = true;
         }
         return changed;
